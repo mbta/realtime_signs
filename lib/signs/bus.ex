@@ -2,6 +2,7 @@ defmodule Signs.Bus do
   use GenServer
   require Logger
   alias Signs.Utilities.Headways
+  import PaEss.Utilities, only: [zip_pages: 2]
 
   @line_max 18
   @alert_levels [:station_closure, :suspension_closed_station]
@@ -24,7 +25,7 @@ defmodule Signs.Bus do
     :read_loop_offset,
     :prev_predictions,
     :prev_bridge_status,
-    :current_messages,
+    :current_content,
     :last_update,
     :last_read_time,
     :pa_message_plays
@@ -48,7 +49,7 @@ defmodule Signs.Bus do
           read_loop_offset: integer(),
           prev_predictions: list(),
           prev_bridge_status: nil | map(),
-          current_messages: tuple(),
+          current_content: Content.Message.pages(),
           last_update: nil | DateTime.t(),
           last_read_time: DateTime.t(),
           pa_message_plays: %{integer() => DateTime.t()}
@@ -74,7 +75,7 @@ defmodule Signs.Bus do
       read_loop_offset: Map.fetch!(sign, "read_loop_offset"),
       prev_predictions: [],
       prev_bridge_status: nil,
-      current_messages: {nil, nil},
+      current_content: [{"", "", 6}],
       last_update: nil,
       last_read_time: Timex.now(),
       pa_message_plays: %{}
@@ -111,7 +112,7 @@ defmodule Signs.Bus do
   end
 
   @type content_values ::
-          {messages :: [Content.Message.value()], tts_audios :: [Content.Audio.tts_value()]}
+          {messages :: [{String.t(), String.t()}], tts_audios :: [Content.Audio.tts_value()]}
 
   @impl true
   def handle_call({:play_pa_message, pa_message}, _from, sign) do
@@ -161,10 +162,10 @@ defmodule Signs.Bus do
       |> Enum.group_by(&{&1.stop_id, &1.route_id, &1.direction_id})
 
     # Compute new sign text and audio
-    {[top, bottom], tts_audios} =
+    {messages, tts_audios} =
       cond do
         config_off?(config) ->
-          {_messages = ["", ""], _tts_audios = []}
+          {_messages = [{"", ""}], _tts_audios = []}
 
         match?({:static_text, _}, config) ->
           static_text_content(
@@ -210,12 +211,14 @@ defmodule Signs.Bus do
           )
       end
 
+    new_content = Enum.map(messages, fn {top, bottom} -> {top, bottom, 6} end)
+
     # Update the sign (if appropriate), and record changes in state
     state
     |> then(fn state ->
-      if should_update?({top, bottom}, current_time, state) do
-        RealtimeSigns.sign_updater().set_background_message(state, top, bottom)
-        %{state | current_messages: {top, bottom}, last_update: current_time}
+      if should_update?(new_content, current_time, state) do
+        RealtimeSigns.sign_updater().set_background_message(state, new_content)
+        %{state | current_content: new_content, last_update: current_time}
       else
         state
       end
@@ -311,10 +314,8 @@ defmodule Signs.Bus do
 
     messages =
       [
-        [
-          PaEss.Utilities.validate_custom_string(line1, :top),
-          PaEss.Utilities.validate_custom_string(line2, :bottom)
-        ]
+        {PaEss.Utilities.validate_custom_string(line1, :top),
+         PaEss.Utilities.validate_custom_string(line2, :bottom)}
       ]
       |> Enum.concat(
         bridge_message(
@@ -326,7 +327,6 @@ defmodule Signs.Bus do
           state
         )
       )
-      |> paginate_pairs()
 
     tts_audios = [{audio_text, nil}]
 
@@ -384,11 +384,11 @@ defmodule Signs.Bus do
 
           list ->
             Stream.chunk_every(list, 2, 2, [nil])
-            |> Stream.map(fn [first, second] ->
-              [
+            |> Stream.flat_map(fn [first, second] ->
+              zip_pages(
                 format_message(first, second, current_time),
                 format_message(second, first, current_time)
-              ]
+              )
             end)
         end
         |> Enum.concat(
@@ -401,7 +401,7 @@ defmodule Signs.Bus do
             state
           )
         )
-        |> paginate_pairs()
+        |> default_empty()
 
       tts_audios =
         case audio_content do
@@ -460,32 +460,26 @@ defmodule Signs.Bus do
          end) do
       no_service_content()
     else
-      silver_line_headway =
-        combine_silver_line_headway_messages(top_content, bottom_content)
+      content = transform_messages([top_content, bottom_content])
 
       messages =
-        if silver_line_headway != nil do
-          format_long_message(silver_line_headway, current_time)
-          |> paginate_pairs()
-        else
-          [top_content, bottom_content]
-          |> Enum.map(fn content ->
-            Enum.map(content, fn message ->
-              format_message(message, nil, current_time)
-            end)
-            |> List.flatten()
-            |> paginate_message()
-          end)
-          |> handle_content_length()
+        case content do
+          [[single]] ->
+            format_long_message(single, current_time)
+
+          [top_content, bottom_content] ->
+            [top_messages, bottom_messages] =
+              Enum.map([top_content, bottom_content], fn list ->
+                Enum.flat_map(list, &(format_message(&1, nil, current_time) |> List.wrap()))
+              end)
+              |> handle_content_length()
+
+            zip_pages(top_messages, bottom_messages)
         end
+        |> default_empty()
 
       tts_audios =
-        if silver_line_headway != nil do
-          [silver_line_headway]
-        else
-          top_content ++ bottom_content
-        end
-        |> case do
+        case List.flatten(content) do
           [] ->
             []
 
@@ -508,41 +502,36 @@ defmodule Signs.Bus do
   end
 
   defp fits_on_top_line?(content) do
-    case content do
-      list when is_list(list) -> Enum.map(list, &elem(&1, 0))
-      single -> [single]
-    end
-    |> Enum.all?(&(String.length(&1) <= 18))
+    List.wrap(content) |> Enum.all?(&(String.length(&1) <= 18))
   end
 
   @spec special_harvard_content() :: content_values()
   defp special_harvard_content() do
-    messages = ["Board routes 71", "and 73 on upper level"]
+    messages = [{"Board routes 71", "and 73 on upper level"}]
     tts_audios = [{"Board routes 71 and 73 on upper level", nil}]
     {messages, tts_audios}
   end
 
   @spec no_service_content() :: content_values()
   defp no_service_content do
-    messages = paginate_pairs([["No bus service", ""]])
+    messages = [{"No bus service", ""}]
     tts_audios = [{"No bus service", nil}]
     {messages, tts_audios}
   end
 
-  defp combine_silver_line_headway_messages(
+  defp transform_messages([
          [{:headway, %Message.Headway{range: range}, _length_top}],
          [{:headway, %Message.Headway{range: range}, _length_bottom}]
-       ) do
-    {:headway,
-     %Message.Headway{
-       destination: :silver_line,
-       line: "Silver",
-       range: range
-     }, :long}
+       ]) do
+    [
+      [
+        {:headway, %Message.Headway{destination: :silver_line, line: "Silver", range: range},
+         :long}
+      ]
+    ]
   end
 
-  defp combine_silver_line_headway_messages(_, _),
-    do: nil
+  defp transform_messages(messages), do: messages
 
   defp configs_content(nil, _, _, _, _), do: []
 
@@ -654,15 +643,15 @@ defmodule Signs.Bus do
   # 1. it has never been updated before (we just booted up)
   # 2. the sign is about to auto-blank, so refresh it
   # 3. the content has changed, but wait until the existing content has paged at least once
-  defp should_update?(messages, current_time, state) do
-    %{last_update: last_update, current_messages: current_messages} = state
+  defp should_update?(new_content, current_time, state) do
+    %{last_update: last_update, current_content: current_content} = state
 
     !last_update ||
       Timex.after?(current_time, Timex.shift(last_update, seconds: 150)) ||
-      (current_messages != messages &&
+      (current_content != new_content &&
          Timex.after?(
            current_time,
-           Timex.shift(last_update, seconds: Content.Utilities.content_duration(current_messages))
+           Timex.shift(last_update, seconds: Content.Utilities.content_duration(current_content))
          ))
   end
 
@@ -742,7 +731,7 @@ defmodule Signs.Bus do
           {false, false} -> ""
         end
 
-      [["Drawbridge is up", line2]]
+      [{"Drawbridge is up", line2}]
     else
       []
     end
@@ -817,20 +806,18 @@ defmodule Signs.Bus do
   end
 
   defp format_long_message({:predictions, [single]}, current_time) do
-    [[format_prediction(single, nil, current_time), ""]]
+    [{format_prediction(single, nil, current_time), ""}]
   end
 
   defp format_long_message({:predictions, [first, second | _]}, current_time) do
     [
-      [
-        format_prediction(first, second, current_time),
-        format_prediction(second, first, current_time)
-      ]
+      {format_prediction(first, second, current_time),
+       format_prediction(second, first, current_time)}
     ]
   end
 
   defp format_long_message({:alert, _} = message, current_time) do
-    [[format_message(message, nil, current_time), ""]]
+    zip_pages(format_message(message, nil, current_time), "")
   end
 
   defp format_long_message({:headway, message, _length}, _current_time),
@@ -902,20 +889,8 @@ defmodule Signs.Bus do
     end
   end
 
-  defp paginate_message(pages) do
-    case pages do
-      [] -> ""
-      [s] -> s
-      _ -> for s <- pages, do: {s, 6}
-    end
-  end
-
-  defp paginate_pairs(pairs) do
-    [
-      paginate_message(for [x, _] <- pairs, do: x),
-      paginate_message(for [_, x] <- pairs, do: x)
-    ]
-  end
+  defp default_empty([]), do: [{"", ""}]
+  defp default_empty(list), do: list
 
   defp add_tts_preamble([]), do: []
   defp add_tts_preamble(items), do: ["Upcoming departures:" | items]
@@ -1074,7 +1049,7 @@ defmodule Signs.Bus do
           "#{PaEss.Utilities.destination_to_sign_string(destination)} buses"
       end
 
-    [top, "Every #{x} to #{y} min"]
+    {top, "Every #{x} to #{y} min"}
   end
 
   @spec config_off?(Engine.Config.sign_config()) :: boolean()

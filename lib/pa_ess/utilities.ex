@@ -622,6 +622,18 @@ defmodule PaEss.Utilities do
     |> Enum.map(fn [top, bottom] -> {top, bottom, 3} end)
   end
 
+  @spec zip_pages(String.t() | [String.t()], String.t() | [String.t()]) ::
+          [{String.t(), String.t()}]
+  def zip_pages(top, bottom) do
+    [top, bottom] = Enum.map([top, bottom], &List.wrap/1)
+    max_length = Enum.map([top, bottom], &length/1) |> Enum.max()
+
+    Enum.map([top, bottom], fn list ->
+      Stream.concat(list, Stream.duplicate(List.last(list), max_length - length(list)))
+    end)
+    |> Enum.zip()
+  end
+
   @spec prediction_new_cars?(Predictions.Prediction.t()) :: boolean()
   def prediction_new_cars?(prediction) do
     prediction.route_id == "Red" and !!prediction.multi_carriage_details and

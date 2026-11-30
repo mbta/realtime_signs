@@ -1,10 +1,10 @@
 defprotocol Message do
   @doc "render a single line of content"
-  @spec to_single_line(Message.t(), :long | :short) :: Content.Message.value() | nil
+  @spec to_single_line(Message.t(), :long | :short) :: String.t() | [String.t()] | nil
   def to_single_line(message, variant)
 
   @doc "render two lines of content"
-  @spec to_full_page(Message.t()) :: {Content.Message.value(), Content.Message.value()}
+  @spec to_full_page(Message.t()) :: {String.t(), String.t()}
   def to_full_page(message)
 
   @doc "produce a list of audios"
