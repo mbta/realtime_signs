@@ -1,11 +1,6 @@
 defmodule PaEss.Updater do
-  require Logger
-
-  @callback set_background_message(
-              Signs.Realtime.t() | Signs.Bus.t(),
-              Content.Message.value(),
-              Content.Message.value()
-            ) :: :ok
+  @callback set_background_message(Signs.Realtime.t() | Signs.Bus.t(), Content.Message.pages()) ::
+              :ok
   def set_background_message(
         %{
           id: id,
@@ -13,8 +8,7 @@ defmodule PaEss.Updater do
           text_zone: text_zone,
           default_mode: default_mode
         },
-        top,
-        bottom
+        pages
       ) do
     log_config =
       case RealtimeSigns.config_engine().sign_config(id, default_mode) do
@@ -23,7 +17,7 @@ defmodule PaEss.Updater do
         _ -> nil
       end
 
-    visual = zip_pages(top, bottom) |> format_pages() |> add_indicators()
+    visual = format_pages(pages) |> add_indicators()
     correlation_id = create_correlation_id()
 
     log_meta = [
@@ -127,31 +121,6 @@ defmodule PaEss.Updater do
   defp paginate(text, sign) do
     max_text_length = PaEss.Utilities.max_text_length(sign.scu_id)
     PaEss.Utilities.paginate_text(text, max_text_length)
-  end
-
-  defp zip_pages(top, bottom) do
-    max_length =
-      Enum.map([top, bottom], fn
-        str when is_binary(str) -> 1
-        list -> length(list)
-      end)
-      |> Enum.max()
-
-    Enum.map(0..(max_length - 1), fn i ->
-      [{top, top_duration}, {bottom, bottom_duration}] =
-        Enum.map([top, bottom], fn
-          str when is_binary(str) -> {str, 6}
-          list -> Enum.at(list, i, List.last(list))
-        end)
-
-      if top_duration != bottom_duration do
-        Logger.error(
-          "duration mismatch when zipping pages: top=#{top_duration} bottom=#{bottom_duration}"
-        )
-      end
-
-      {top, bottom, top_duration}
-    end)
   end
 
   defp format_pages(nil), do: nil

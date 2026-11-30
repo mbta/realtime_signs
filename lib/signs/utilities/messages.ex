@@ -11,6 +11,7 @@ defmodule Signs.Utilities.Messages do
   alias Signs.Utilities.SignContext
   alias SignContext.ConfigContext
   alias SignContext.ConfigGroupContext
+  import PaEss.Utilities, only: [zip_pages: 2]
 
   @spec get_messages(Signs.Realtime.t(), SignContext.t()) :: [[Message.t()]]
   def get_messages(sign, %SignContext{sign_config: sign_config} = sign_context) do
@@ -120,40 +121,31 @@ defmodule Signs.Utilities.Messages do
 
   defp transform_messages(messages), do: messages
 
-  @spec render_messages([[Message.t()]]) :: {Content.Message.value(), Content.Message.value()}
+  @spec render_messages([[Message.t()]]) :: Content.Message.pages()
   def render_messages([[single]]) do
-    Message.to_full_page(single)
+    [Message.to_full_page(single)] |> paginate()
   end
 
   def render_messages([[first | rest] = list]) do
-    short_first = Message.to_single_line(first, :short)
-
-    if short_first do
-      {short_first, Enum.map(rest, &{Message.to_single_line(&1, :long), 6})}
-    else
-      Enum.chunk_while(
-        list,
-        nil,
-        fn
-          message, nil ->
-            short = Message.to_single_line(message, :short)
-
-            if short do
-              {:cont, short}
-            else
-              {:cont, Message.to_full_page(message), nil}
-            end
-
-          message, top ->
-            {:cont, {top, Message.to_single_line(message, :long)}, nil}
-        end,
-        fn
-          nil -> {:cont, nil}
-          top -> {:cont, {top, ""}, nil}
-        end
+    if short_first = Message.to_single_line(first, :short) do
+      zip_pages(
+        short_first,
+        Enum.flat_map(rest, &(Message.to_single_line(&1, :long) |> List.wrap()))
       )
-      |> paginate()
+    else
+      {result, remaining} =
+        Enum.reduce(list, {[], nil}, fn
+          message, {result, nil} ->
+            short = Message.to_single_line(message, :short)
+            if(short, do: {result, short}, else: {result ++ [Message.to_full_page(message)], nil})
+
+          message, {result, top} ->
+            {result ++ zip_pages(top, Message.to_single_line(message, :long)), nil}
+        end)
+
+      if(remaining, do: result ++ zip_pages(remaining, ""), else: result)
     end
+    |> paginate()
   end
 
   def render_messages([[top], [bottom]]) do
@@ -161,33 +153,24 @@ defmodule Signs.Utilities.Messages do
     long_bottom = Message.to_single_line(bottom, :long)
 
     cond do
-      fits_on_top_line?(long_top) -> {long_top, long_bottom}
-      fits_on_top_line?(long_bottom) -> {long_bottom, long_top}
-      short_top = Message.to_single_line(top, :short) -> {short_top, long_bottom}
-      short_bottom = Message.to_single_line(bottom, :short) -> {short_bottom, long_top}
-      true -> paginate(Message.to_full_page(top), Message.to_full_page(bottom))
+      fits_on_top_line?(long_top) -> zip_pages(long_top, long_bottom)
+      fits_on_top_line?(long_bottom) -> zip_pages(long_bottom, long_top)
+      short_top = Message.to_single_line(top, :short) -> zip_pages(short_top, long_bottom)
+      short_bottom = Message.to_single_line(bottom, :short) -> zip_pages(short_bottom, long_top)
+      true -> [Message.to_full_page(top), Message.to_full_page(bottom)]
     end
+    |> paginate()
   end
 
   defp fits_on_top_line?(content) do
-    case content do
-      list when is_list(list) -> Enum.map(list, &elem(&1, 0))
-      single -> [single]
-    end
-    |> Enum.all?(&(String.length(&1) <= 18))
+    List.wrap(content) |> Enum.all?(&(String.length(&1) <= 18))
   end
 
   defp combine_or_nil(value, value), do: value
   defp combine_or_nil(_, _), do: nil
 
-  defp paginate({first_top, first_bottom}, {second_top, second_bottom}) do
-    {[{first_top, 6}, {second_top, 6}], [{first_bottom, 6}, {second_bottom, 6}]}
-  end
-
-  defp paginate(list) when is_list(list) do
-    Enum.reduce(list, {[], []}, fn {top, bottom}, {tops, bottoms} ->
-      {tops ++ [{top, 6}], bottoms ++ [{bottom, 6}]}
-    end)
+  defp paginate(list) do
+    Enum.map(list, fn {top, bottom} -> {top, bottom, 6} end)
   end
 
   defp filter_alert_status(:shuttles_transfer_station, :temporary_terminal), do: :none

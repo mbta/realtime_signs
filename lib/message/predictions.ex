@@ -53,8 +53,8 @@ defmodule Message.Predictions do
             end
 
           [
-            {Content.Utilities.width_padded_string(headsign_message, duration, 18), 6},
-            {headsign <> platform_message, 6}
+            Content.Utilities.width_padded_string(headsign_message, duration, 18),
+            headsign <> platform_message
           ]
 
         true ->

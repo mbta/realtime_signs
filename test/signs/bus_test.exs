@@ -18,7 +18,7 @@ defmodule Signs.BusTest do
     read_loop_offset: 30,
     prev_predictions: [],
     prev_bridge_status: nil,
-    current_messages: {nil, nil},
+    current_content: [{"", "", 6}],
     last_update: nil,
     last_read_time: Timex.shift(Timex.now(), minutes: -10),
     pa_message_plays: %{}
@@ -155,7 +155,7 @@ defmodule Signs.BusTest do
     end
 
     test "platform mode, top two" do
-      expect_messages(["14 WakfldAv  2 min", "14 WakfldAv 11 min"])
+      expect_messages({"14 WakfldAv  2 min", "14 WakfldAv 11 min"})
 
       expect_audios([
         {[
@@ -173,10 +173,7 @@ defmodule Signs.BusTest do
     end
 
     test "platform mode, multiple pages" do
-      expect_messages([
-        [{"14 WakefldAv 2 min", 6}, {"34 Clarendon 7 min", 6}],
-        [{"Chelsea      4 min", 6}, {"", 6}]
-      ])
+      expect_messages([{"14 WakefldAv 2 min", "Chelsea      4 min"}, {"34 Clarendon 7 min", ""}])
 
       expect_audios([
         {[
@@ -200,7 +197,7 @@ defmodule Signs.BusTest do
     end
 
     test "mezzanine mode" do
-      expect_messages(["SL5 Nubian   8 min", "14 WakefldAv 2 min"])
+      expect_messages({"SL5 Nubian   8 min", "14 WakefldAv 2 min"})
 
       expect_audios([
         {[
@@ -220,7 +217,7 @@ defmodule Signs.BusTest do
     end
 
     test "static mode" do
-      expect_messages(["custom", "message"])
+      expect_messages({"custom", "message"})
       expect_audios([{"special message", nil}])
 
       state = Map.merge(@sign_state, %{id: "static_sign"})
@@ -229,7 +226,7 @@ defmodule Signs.BusTest do
     end
 
     test "off mode" do
-      expect_messages(["", ""])
+      expect_messages({"", ""})
 
       state =
         Map.merge(@sign_state, %{
@@ -241,7 +238,7 @@ defmodule Signs.BusTest do
     end
 
     test "SL headway mode" do
-      expect_messages(["", ""])
+      expect_messages({"", ""})
 
       state =
         Map.merge(@sign_state, %{
@@ -253,7 +250,7 @@ defmodule Signs.BusTest do
     end
 
     test "SL headway mode with headways set" do
-      expect_messages(["Chelsea buses", "Every 11 to 13 min"])
+      expect_messages({"Chelsea buses", "Every 11 to 13 min"})
       expect_audios([{"Chelsea buses every 11 to 13 minutes.", nil}])
 
       state =
@@ -272,7 +269,7 @@ defmodule Signs.BusTest do
     end
 
     test "SL dual headway mode with headways set on mezzanine sign" do
-      expect_messages(["SL Outbound buses", "Every 11 to 13 min"])
+      expect_messages({"SL Outbound buses", "Every 11 to 13 min"})
 
       expect_audios([
         {["Upcoming departures:", "Silver Line Outbound buses every 11 to 13 minutes."], nil}
@@ -302,8 +299,8 @@ defmodule Signs.BusTest do
 
     test "SL predictions and headway mode on mezzanine sign" do
       expect_messages([
-        "14 WakefldAv 2 min",
-        [{"Chelsea      buses every", 6}, {"Chelsea     11 to 13 min", 6}]
+        {"14 WakefldAv 2 min", "Chelsea      buses every"},
+        {"14 WakefldAv 2 min", "Chelsea     11 to 13 min"}
       ])
 
       expect_audios([
@@ -332,8 +329,8 @@ defmodule Signs.BusTest do
 
     test "SL predictions and headway mode on mezzanine sign for short sign" do
       expect_messages([
-        "South Sta    5 min",
-        [{"Outbound     Every", 6}, {"Outbound 11 to 13m", 6}]
+        {"South Sta    5 min", "Outbound     Every"},
+        {"South Sta    5 min", "Outbound 11 to 13m"}
       ])
 
       expect_audios([
@@ -372,8 +369,8 @@ defmodule Signs.BusTest do
       end)
 
       expect_messages([
-        [{"14 WakfldAv  2 min", 6}, {"Drawbridge is up", 6}],
-        [{"14 WakfldAv 11 min", 6}, {"SL3 delays 4 more min", 6}]
+        {"14 WakfldAv  2 min", "14 WakfldAv 11 min"},
+        {"Drawbridge is up", "SL3 delays 4 more min"}
       ])
 
       expect_audios([
@@ -419,7 +416,7 @@ defmodule Signs.BusTest do
           configs: [%{sources: [%{stop_id: "stop1", route_id: "14", direction_id: 0}]}],
           chelsea_bridge: "audio",
           prev_bridge_status: %{raised?: false, estimate: nil},
-          current_messages: {"14 WakfldAv  2 min", "14 WakfldAv 11 min"},
+          current_content: [{"14 WakfldAv  2 min", "14 WakfldAv 11 min", 6}],
           last_update: Timex.shift(Timex.now(), seconds: -40),
           last_read_time: Timex.now()
         })
@@ -428,7 +425,7 @@ defmodule Signs.BusTest do
     end
 
     test "no service alert" do
-      expect_messages(["No bus service", ""])
+      expect_messages({"No bus service", ""})
       expect_audios([{"No bus service", nil}])
 
       state =
@@ -440,7 +437,7 @@ defmodule Signs.BusTest do
     end
 
     test "route alert on multi-route sign" do
-      expect_messages(["14 WakefldAv 2 min", "51 Resrvoir no svc"])
+      expect_messages({"14 WakefldAv 2 min", "51 Resrvoir no svc"})
 
       expect_audios([
         {[
@@ -462,7 +459,7 @@ defmodule Signs.BusTest do
     end
 
     test "route alert on single-route sign" do
-      expect_messages(["51 Resrvoir no svc", ""])
+      expect_messages({"51 Resrvoir no svc", ""})
       expect_audios([{"There is no route 51 bus service to Reservoir Station.", nil}])
 
       state = %{
@@ -474,10 +471,7 @@ defmodule Signs.BusTest do
     end
 
     test "arriving prediction" do
-      expect_messages([
-        [{"74 Belmont     NOW", 6}, {"34 Clarendon 7 min", 6}],
-        [{"Chelsea      4 min", 6}, {"", 6}]
-      ])
+      expect_messages([{"74 Belmont     NOW", "Chelsea      4 min"}, {"34 Clarendon 7 min", ""}])
 
       expect_audios([
         {[
@@ -503,8 +497,8 @@ defmodule Signs.BusTest do
   end
 
   defp expect_messages(messages) do
-    expect(PaEss.Updater.Mock, :set_background_message, fn _, top, bottom ->
-      assert [top, bottom] == messages
+    expect(PaEss.Updater.Mock, :set_background_message, fn _, pages ->
+      assert Enum.map(pages, fn {top, bottom, _} -> {top, bottom} end) == List.wrap(messages)
       :ok
     end)
   end
