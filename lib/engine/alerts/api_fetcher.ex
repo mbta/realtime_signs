@@ -14,7 +14,8 @@ defmodule Engine.Alerts.ApiFetcher do
         {:ok,
          %{
            :stop_statuses => determine_stop_statuses(data),
-           :route_statuses => determine_route_statuses(data)
+           :route_statuses => determine_route_statuses(data),
+           alerts: parse_alerts(data)
          }}
 
       err ->
@@ -48,6 +49,29 @@ defmodule Engine.Alerts.ApiFetcher do
       error ->
         error
     end
+  end
+
+  @spec parse_alerts([alert()]) :: [Alerts.Alert.t()]
+  defp parse_alerts(data) do
+    # Only keep delay alerts for now
+    Enum.filter(data, &(&1["attributes"]["effect"] == "DELAY"))
+    |> Enum.map(fn alert ->
+      %Alerts.Alert{
+        id: alert["id"],
+        cause: alert["attributes"]["cause"],
+        effect: alert["attributes"]["effect"],
+        severity: alert["attributes"]["severity"],
+        updated_at: alert["attributes"]["updated_at"] |> DateTime.from_iso8601(),
+        informed_entities:
+          Enum.map(alert["attributes"]["informed_entity"], fn entity ->
+            %{
+              route_id: entity["route"],
+              stop_id: entity["stop"],
+              direction_id: entity["direction_id"]
+            }
+          end)
+      }
+    end)
   end
 
   @spec determine_stop_statuses([alert()]) :: Fetcher.stop_statuses()

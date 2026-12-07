@@ -6,7 +6,8 @@ defmodule Engine.Alerts do
 
   @type ets_tables :: %{
           stops_table: :ets.tab(),
-          routes_table: :ets.tab()
+          routes_table: :ets.tab(),
+          alerts_table: :ets.tab()
         }
 
   @type state :: %{
@@ -18,6 +19,7 @@ defmodule Engine.Alerts do
 
   @stops_table :alerts_by_stop
   @routes_table :alerts_by_route
+  @alerts_table :active_alerts
 
   # Platform stop IDs that don't receive Alerts
   @platform_stop_ids MapSet.new([
@@ -67,6 +69,14 @@ defmodule Engine.Alerts do
     end
   end
 
+  @callback all_alerts() :: [term()]
+  def all_alerts(ets_table_name \\ @alerts_table) do
+    case :ets.lookup(ets_table_name, :value) do
+      [{:value, data}] -> data
+      _ -> []
+    end
+  end
+
   @impl true
   def init(opts) do
     fetch_ms = opts[:fetch_ms] || 30_000
@@ -74,26 +84,30 @@ defmodule Engine.Alerts do
 
     stops_ets_table_name = opts[:stops_ets_table_name] || @stops_table
     routes_ets_table_name = opts[:routes_ets_table_name] || @routes_table
+    alerts_ets_table_name = opts[:alerts_ets_table_name] || @alerts_table
 
     schedule_fetch(self(), fetch_ms)
-
-    ^stops_ets_table_name =
-      :ets.new(stops_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
-
-    ^routes_ets_table_name =
-      :ets.new(routes_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
 
     state = %{
       tables: %{
         stops_table: stops_ets_table_name,
-        routes_table: routes_ets_table_name
+        routes_table: routes_ets_table_name,
+        alerts_table: alerts_ets_table_name
       },
       fetcher: fetcher,
       fetch_ms: fetch_ms,
       all_route_ids: Signs.Utilities.SignsConfig.all_route_ids()
     }
 
+    create_tables(state)
+
     {:ok, state}
+  end
+
+  def create_tables(state) do
+    :ets.new(state.tables.stops_table, [:named_table, read_concurrency: true])
+    :ets.new(state.tables.routes_table, [:named_table, read_concurrency: true])
+    :ets.new(state.tables.alerts_table, [:named_table, read_concurrency: true])
   end
 
   @impl true
@@ -101,9 +115,10 @@ defmodule Engine.Alerts do
     schedule_fetch(self(), state.fetch_ms)
 
     case state.fetcher.get_statuses(state.all_route_ids) do
-      {:ok, %{:stop_statuses => stop_statuses, :route_statuses => route_statuses}} ->
+      {:ok, %{stop_statuses: stop_statuses, route_statuses: route_statuses, alerts: alerts}} ->
         EtsUtils.write_ets(state.tables.routes_table, route_statuses, :none)
         EtsUtils.write_ets(state.tables.stops_table, stop_statuses, :none)
+        :ets.insert(state.tables.alerts_table, {:value, alerts})
 
         Logger.info(
           "Engine.Alerts Stop alert statuses: #{inspect(stop_statuses)} Route alert statuses #{inspect(route_statuses)}"

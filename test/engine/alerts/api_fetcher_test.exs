@@ -98,7 +98,8 @@ defmodule Engine.Alerts.ApiFetcherTest do
                    "Green-D" => :suspension_closed_station,
                    "Green-E" => :suspension_closed_station,
                    "Mattapan" => :shuttles_closed_station
-                 }
+                 },
+                 alerts: []
                }
              }
     end
