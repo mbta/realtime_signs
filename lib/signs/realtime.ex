@@ -18,8 +18,7 @@ defmodule Signs.Realtime do
     :text_zone,
     :audio_zones,
     :configs,
-    :current_content_top,
-    :current_content_bottom,
+    :current_content,
     :last_update,
     :tick_read,
     :read_period_seconds,
@@ -54,8 +53,7 @@ defmodule Signs.Realtime do
           audio_zones: [String.t()],
           configs: [Signs.Config.t()],
           default_mode: Engine.Config.sign_config(),
-          current_content_top: Content.Message.value(),
-          current_content_bottom: Content.Message.value(),
+          current_content: Content.Message.pages(),
           current_time_fn: fun(),
           last_update: DateTime.t(),
           tick_read: non_neg_integer(),
@@ -91,8 +89,7 @@ defmodule Signs.Realtime do
       configs: config |> Map.fetch!("configs") |> Enum.map(&Signs.Config.parse!/1),
       default_mode:
         config |> Map.get("default_mode") |> then(&if(&1 == "auto", do: :auto, else: :off)),
-      current_content_top: "",
-      current_content_bottom: "",
+      current_content: [{"", "", 6}],
       current_time_fn: current_time_fn,
       last_update: nil,
       tick_read: 240 + Map.fetch!(config, "read_loop_offset"),
@@ -182,12 +179,12 @@ defmodule Signs.Realtime do
   def handle_info(:run_loop, sign) do
     sign_context = derive_sign_context(sign)
     messages = Utilities.Messages.get_messages(sign, sign_context)
-    {new_top, new_bottom} = Utilities.Messages.render_messages(messages)
+    new_content = Utilities.Messages.render_messages(messages)
 
     sign =
       sign
       |> announce_passthrough_trains(sign_context)
-      |> Utilities.Updater.update_sign(new_top, new_bottom, sign_context.current_time)
+      |> Utilities.Updater.update_sign(new_content, sign_context.current_time)
       |> Utilities.Reader.do_announcements(messages)
       |> Utilities.Reader.read_sign(messages)
       |> decrement_ticks()

@@ -40,8 +40,7 @@ defmodule Signs.RealtimeTest do
         announce_boarding?: false
       }
     ],
-    current_content_top: "Southbound trains",
-    current_content_bottom: "Every 11 to 13 min",
+    current_content: [{"Southbound trains", "Every 11 to 13 min", 6}],
     current_time_fn: &Signs.RealtimeTest.fake_time_fn/0,
     last_update: @fake_time,
     tick_read: 1,
@@ -72,8 +71,7 @@ defmodule Signs.RealtimeTest do
           announce_boarding?: false
         }
       ],
-      current_content_top: "Red line trains",
-      current_content_bottom: "Every 11 to 13 min"
+      current_content: [{"Red line trains", "Every 11 to 13 min", 6}]
   }
 
   @multi_route_mezzanine_sign %{
@@ -98,8 +96,7 @@ defmodule Signs.RealtimeTest do
           announce_boarding?: false
         }
       ],
-      current_content_top: "Trains",
-      current_content_bottom: "Every 11 to 13 min"
+      current_content: [{"Trains", "Every 11 to 13 min", 6}]
   }
 
   @jfk_mezzanine_sign %{
@@ -898,9 +895,10 @@ defmodule Signs.RealtimeTest do
 
       expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ -> [] end)
 
-      expect_messages(
-        {"Ashmont      2 min", [{"Southbound  trains every", 6}, {"Southbound  11 to 13 min", 6}]}
-      )
+      expect_messages([
+        {"Ashmont      2 min", "Southbound  trains every"},
+        {"Ashmont      2 min", "Southbound  11 to 13 min"}
+      ])
 
       expect_audios([
         {"The next, Ashmont, train; arrives in, 2, minutes.", nil},
@@ -1032,10 +1030,10 @@ defmodule Signs.RealtimeTest do
         [prediction(destination: :alewife, arrival: 240, stop_id: "70086")]
       end)
 
-      expect_messages(
-        {[{"Southbound trains", 6}, {"Alewife      4 min", 6}],
-         [{"Every 11 to 13 min", 6}, {"on Ashmont platform", 6}]}
-      )
+      expect_messages([
+        {"Southbound trains", "Every 11 to 13 min"},
+        {"Alewife      4 min", "on Ashmont platform"}
+      ])
 
       expect_audios([
         {"Southbound trains every 11 to 13 minutes.", nil},
@@ -1058,9 +1056,10 @@ defmodule Signs.RealtimeTest do
         ]
       end)
 
-      expect_messages(
-        {"Ashmont      6 min", [{"Alewife      7 min", 6}, {"Alewife (Platform TBD)", 6}]}
-      )
+      expect_messages([
+        {"Ashmont      6 min", "Alewife      7 min"},
+        {"Ashmont      6 min", "Alewife (Platform TBD)"}
+      ])
 
       expect_audios([
         {"The next, Ashmont, train; arrives in, 6, minutes.", nil},
@@ -1083,9 +1082,10 @@ defmodule Signs.RealtimeTest do
         ]
       end)
 
-      expect_messages(
-        {"Ashmont      2 min", [{"Alewife     11 min", 6}, {"Alewife (Platform TBD)", 6}]}
-      )
+      expect_messages([
+        {"Ashmont      2 min", "Alewife     11 min"},
+        {"Ashmont      2 min", "Alewife (Platform TBD)"}
+      ])
 
       expect_audios([
         {"The next, Ashmont, train; arrives in, 2, minutes.", nil},
@@ -1108,9 +1108,10 @@ defmodule Signs.RealtimeTest do
         ]
       end)
 
-      expect_messages(
-        {"Ashmont      2 min", [{"Alewife (B)    ARR", 6}, {"Alewife (Braintree plat)", 6}]}
-      )
+      expect_messages([
+        {"Ashmont      2 min", "Alewife (B)    ARR"},
+        {"Ashmont      2 min", "Alewife (Braintree plat)"}
+      ])
 
       expect_audios([
         {"The next, Ashmont, train; arrives in, 2, minutes.", nil},
@@ -1135,9 +1136,10 @@ defmodule Signs.RealtimeTest do
         ]
       end)
 
-      expect_messages(
-        {"Ashmont      2 min", [{"Alewife (A)  6 min", 6}, {"Alewife (Ashmont plat)", 6}]}
-      )
+      expect_messages([
+        {"Ashmont      2 min", "Alewife (A)  6 min"},
+        {"Ashmont      2 min", "Alewife (Ashmont plat)"}
+      ])
 
       expect_audios([
         {"The next, Ashmont, train; arrives in, 2, minutes.", nil},
@@ -1155,10 +1157,10 @@ defmodule Signs.RealtimeTest do
         [prediction(destination: :park_street, arrival: 240, stop_id: "70086")]
       end)
 
-      expect_messages(
-        {[{"Southbound trains", 6}, {"Park St      4 min", 6}],
-         [{"Every 11 to 13 min", 6}, {"on Ashmont platform", 6}]}
-      )
+      expect_messages([
+        {"Southbound trains", "Every 11 to 13 min"},
+        {"Park St      4 min", "on Ashmont platform"}
+      ])
 
       expect_audios([
         {"Southbound trains every 11 to 13 minutes.", nil},
@@ -1267,9 +1269,7 @@ defmodule Signs.RealtimeTest do
       expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ -> [] end)
       expect(Engine.ScheduledHeadways.Mock, :display_headways?, 2, fn _, _, _ -> false end)
 
-      expect_messages(
-        {[{"Northbound train", 6}, {"Southbound train", 6}], [{"due 5:00", 6}, {"due 5:00", 6}]}
-      )
+      expect_messages([{"Northbound train", "due 5:00"}, {"Southbound train", "due 5:00"}])
 
       Signs.Realtime.handle_info(:run_loop, %{
         @mezzanine_sign
@@ -1296,10 +1296,10 @@ defmodule Signs.RealtimeTest do
 
       expect(Engine.ScheduledHeadways.Mock, :display_headways?, fn _, _, _ -> true end)
 
-      expect_messages(
-        {[{"Northbound train", 6}, {"Southbound trains", 6}],
-         [{"due 5:30", 6}, {"Every 11 to 13 min", 6}]}
-      )
+      expect_messages([
+        {"Northbound train", "due 5:30"},
+        {"Southbound trains", "Every 11 to 13 min"}
+      ])
 
       Signs.Realtime.handle_info(:run_loop, %{
         @mezzanine_sign
@@ -1335,9 +1335,10 @@ defmodule Signs.RealtimeTest do
         [prediction(arrival: 180, destination: :ashmont)]
       end)
 
-      expect_messages(
-        {"Ashmont      3 min", [{"Northbound  trains every", 6}, {"Northbound  11 to 13 min", 6}]}
-      )
+      expect_messages([
+        {"Ashmont      3 min", "Northbound  trains every"},
+        {"Ashmont      3 min", "Northbound  11 to 13 min"}
+      ])
 
       Signs.Realtime.handle_info(:run_loop, %{
         @mezzanine_sign
@@ -1371,10 +1372,10 @@ defmodule Signs.RealtimeTest do
 
       expect(Engine.ScheduledHeadways.Mock, :display_headways?, 2, fn _, _, _ -> false end)
 
-      expect_messages(
-        {[{"Southbound train", 6}, {"Alewife      4 min", 6}],
-         [{"due 5:00", 6}, {"on Ashmont platform", 6}]}
-      )
+      expect_messages([
+        {"Southbound train", "due 5:00"},
+        {"Alewife      4 min", "on Ashmont platform"}
+      ])
 
       Signs.Realtime.handle_info(:run_loop, %{
         @jfk_mezzanine_sign
@@ -1389,10 +1390,10 @@ defmodule Signs.RealtimeTest do
         [prediction(destination: :alewife, arrival: 240, stop_id: "70086")]
       end)
 
-      expect_messages(
-        {[{"Southbound trains", 6}, {"Alewife      4 min", 6}],
-         [{"Every 11 to 13 min", 6}, {"on Ashmont platform", 6}]}
-      )
+      expect_messages([
+        {"Southbound trains", "Every 11 to 13 min"},
+        {"Alewife      4 min", "on Ashmont platform"}
+      ])
 
       Signs.Realtime.handle_info(:run_loop, %{
         @jfk_mezzanine_sign
@@ -1437,10 +1438,10 @@ defmodule Signs.RealtimeTest do
         datetime(~T[05:00:00])
       end)
 
-      expect_messages(
-        {[{"Southbound trains", 6}, {"Alewife      4 min", 6}],
-         [{"Every 11 to 13 min", 6}, {"on Ashmont platform", 6}]}
-      )
+      expect_messages([
+        {"Southbound trains", "Every 11 to 13 min"},
+        {"Alewife      4 min", "on Ashmont platform"}
+      ])
 
       Signs.Realtime.handle_info(:run_loop, %{
         @jfk_mezzanine_sign
@@ -1637,10 +1638,10 @@ defmodule Signs.RealtimeTest do
       expect(Engine.Alerts.Mock, :min_stop_status, fn _ -> :none end)
       expect(Engine.Alerts.Mock, :min_stop_status, fn _ -> :shuttles_closed_station end)
 
-      expect_messages({
-        [{"Northbound trains", 6}, {"No Southbound svc", 6}],
-        [{"Every 11 to 13 min", 6}, {"Use shuttle bus", 6}]
-      })
+      expect_messages([
+        {"Northbound trains", "Every 11 to 13 min"},
+        {"No Southbound svc", "Use shuttle bus"}
+      ])
 
       expect_audios([{"No Southbound service. Use shuttle.", nil}])
       Signs.Realtime.handle_info(:run_loop, @multi_route_mezzanine_sign)
@@ -1650,9 +1651,10 @@ defmodule Signs.RealtimeTest do
       expect(Engine.Alerts.Mock, :min_stop_status, fn _ -> :suspension_closed_station end)
       expect(Engine.Alerts.Mock, :min_stop_status, fn _ -> :none end)
 
-      expect_messages(
-        {"Northbound  no svc", [{"Southbound  trains every", 6}, {"Southbound  11 to 13 min", 6}]}
-      )
+      expect_messages([
+        {"Northbound  no svc", "Southbound  trains every"},
+        {"Northbound  no svc", "Southbound  11 to 13 min"}
+      ])
 
       expect_audios([{"No Northbound service.", nil}])
       Signs.Realtime.handle_info(:run_loop, @mezzanine_sign)
@@ -1663,10 +1665,10 @@ defmodule Signs.RealtimeTest do
 
       expect(Engine.Config.Mock, :headway_config, fn _, _ -> %{@headway_config | range_low: 7} end)
 
-      expect_messages(
-        {[{"Northbound trains", 6}, {"Southbound trains", 6}],
-         [{"Every 9 to 13 min", 6}, {"Every 7 to 13 min", 6}]}
-      )
+      expect_messages([
+        {"Northbound trains", "Every 9 to 13 min"},
+        {"Southbound trains", "Every 7 to 13 min"}
+      ])
 
       Signs.Realtime.handle_info(:run_loop, @multi_route_mezzanine_sign)
     end
@@ -1756,10 +1758,11 @@ defmodule Signs.RealtimeTest do
       expect(Engine.Alerts.Mock, :min_stop_status, fn _ -> :suspension_closed_station end)
       expect(Engine.Alerts.Mock, :min_stop_status, 3, fn _ -> :none end)
 
-      expect_messages(
-        {"D-Union Sq   7 min",
-         [{"E-Med/Tufts  9 min", 6}, {"C-Gov't Ctr 12 min", 6}, {"B-Gov't Ctr   no service", 6}]}
-      )
+      expect_messages([
+        {"D-Union Sq   7 min", "E-Med/Tufts  9 min"},
+        {"D-Union Sq   7 min", "C-Gov't Ctr 12 min"},
+        {"D-Union Sq   7 min", "B-Gov't Ctr   no service"}
+      ])
 
       expect_audios([
         {"The next, D, train to, Union Square; arrives in, 7, minutes.", nil},
@@ -1792,10 +1795,11 @@ defmodule Signs.RealtimeTest do
         [prediction(destination: :medford_tufts, arrival: 540)]
       end)
 
-      expect_messages(
-        {[{"B-Gov't Ctr", 6}, {"D-Union Sq   7 min", 6}, {"C-Gov't Ctr", 6}],
-         [{"Stopped 2 stops away", 6}, {"E-Med/Tufts  9 min", 6}, {"Stopped 5 stops away", 6}]}
-      )
+      expect_messages([
+        {"B-Gov't Ctr", "Stopped 2 stops away"},
+        {"D-Union Sq   7 min", "E-Med/Tufts  9 min"},
+        {"C-Gov't Ctr", "Stopped 5 stops away"}
+      ])
 
       Signs.Realtime.handle_info(:run_loop, %{
         @gl_trunk_sign
@@ -1955,9 +1959,10 @@ defmodule Signs.RealtimeTest do
       expect(Engine.LastTrip.Mock, :is_last_trip?, fn "a" -> true end)
       expect(Engine.LastTrip.Mock, :is_last_trip?, fn "b" -> false end)
 
-      expect_messages(
-        {"Southbound  No Svc", [{"Alewife (A)  4 min", 6}, {"Alewife (Ashmont plat)", 6}]}
-      )
+      expect_messages([
+        {"Southbound  No Svc", "Alewife (A)  4 min"},
+        {"Southbound  No Svc", "Alewife (Ashmont plat)"}
+      ])
 
       expect_audios([
         {"Southbound service has ended for the night.", nil},
@@ -2204,8 +2209,8 @@ defmodule Signs.RealtimeTest do
   end
 
   defp expect_messages(messages) do
-    expect(PaEss.Updater.Mock, :set_background_message, fn _, top, bottom ->
-      assert {top, bottom} == messages
+    expect(PaEss.Updater.Mock, :set_background_message, fn _, pages ->
+      assert Enum.map(pages, fn {top, bottom, _} -> {top, bottom} end) == List.wrap(messages)
       :ok
     end)
   end

@@ -6,25 +6,15 @@ defmodule Signs.Utilities.Updater do
   and the sign is configured to announce that fact, will send that audio request, too.
   """
 
-  @spec update_sign(
-          Signs.Realtime.t(),
-          Content.Message.value(),
-          Content.Message.value(),
-          DateTime.t()
-        ) :: Signs.Realtime.t()
-  def update_sign(sign, new_top, new_bottom, current_time) do
+  @spec update_sign(Signs.Realtime.t(), Content.Message.pages(), DateTime.t()) ::
+          Signs.Realtime.t()
+  def update_sign(sign, new_content, current_time) do
     if !sign.last_update ||
          Timex.after?(current_time, Timex.shift(sign.last_update, seconds: 130)) ||
-         sign.current_content_top != new_top ||
-         sign.current_content_bottom != new_bottom do
-      RealtimeSigns.sign_updater().set_background_message(sign, new_top, new_bottom)
+         sign.current_content != new_content do
+      RealtimeSigns.sign_updater().set_background_message(sign, new_content)
 
-      %{
-        sign
-        | current_content_top: new_top,
-          current_content_bottom: new_bottom,
-          last_update: current_time
-      }
+      %{sign | current_content: new_content, last_update: current_time}
     else
       sign
     end

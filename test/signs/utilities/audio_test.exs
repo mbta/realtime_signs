@@ -37,8 +37,7 @@ defmodule AudioTest do
             destination: :southbound
           }
         ],
-        current_content_top: "Southbound trains",
-        current_content_bottom: "Every 11 to 13 min",
+        current_content: [{"Southbound trains", "Every 11 to 13 min", 6}],
         current_time_fn: &Signs.RealtimeTest.fake_time_fn/0,
         last_update: @fake_time,
         tick_read: 1,
@@ -63,7 +62,7 @@ defmodule AudioTest do
         read_loop_offset: 30,
         prev_predictions: [],
         prev_bridge_status: nil,
-        current_messages: {nil, nil},
+        current_content: [{"", "", 6}],
         last_update: nil,
         last_read_time: Timex.shift(Timex.now(), minutes: -10),
         pa_message_plays: %{}

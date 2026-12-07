@@ -8,14 +8,9 @@ defmodule Content.Utilities do
     "#{new_left} #{right}"
   end
 
-  @spec content_duration({Content.Message.value(), Content.Message.value()}) :: integer()
-  def content_duration({top, bottom}) do
-    for message <- [top, bottom] do
-      case message do
-        pages when is_list(pages) -> Enum.map(pages, fn {_, n} -> n end) |> Enum.sum()
-        str when is_binary(str) -> 6
-      end
-    end
+  @spec content_duration(Content.Message.pages()) :: integer()
+  def content_duration(content) do
+    Enum.map(content, fn {_, _, duration} -> duration end)
     |> Enum.max()
   end
 
