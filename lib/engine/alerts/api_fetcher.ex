@@ -56,12 +56,15 @@ defmodule Engine.Alerts.ApiFetcher do
     # Only keep delay alerts for now
     Enum.filter(data, &(&1["attributes"]["effect"] == "DELAY"))
     |> Enum.map(fn alert ->
+      {:ok, updated_at, _} =
+        alert["attributes"]["updated_at"] |> DateTime.from_iso8601()
+
       %Alerts.Alert{
         id: alert["id"],
         cause: alert["attributes"]["cause"],
         effect: alert["attributes"]["effect"],
         severity: alert["attributes"]["severity"],
-        updated_at: alert["attributes"]["updated_at"] |> DateTime.from_iso8601(),
+        updated_at: updated_at,
         informed_entities:
           Enum.map(alert["attributes"]["informed_entity"], fn entity ->
             %{
