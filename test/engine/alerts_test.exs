@@ -8,7 +8,8 @@ defmodule Engine.AlertsTest do
         Engine.Alerts.start_link(
           gen_server_name: __MODULE__,
           stops_ets_table_name: :stops_ets_table_test,
-          routes_ets_table_name: :routes_ets_table_test
+          routes_ets_table_name: :routes_ets_table_test,
+          alerts_ets_table_name: :alerts_ets_table_test
         )
 
       Process.sleep(50)
@@ -43,7 +44,8 @@ defmodule Engine.AlertsTest do
            :route_statuses => %{
              "Red" => :suspension_closed_station,
              "Green-B" => :suspension_closed_station
-           }
+           },
+           alerts: []
          }}
       end
     end
@@ -58,18 +60,10 @@ defmodule Engine.AlertsTest do
     end
 
     test "works as described on the happy path" do
-      stops_ets_table_name = :engine_alerts_test_happy_path_stops
-      routes_ets_table_name = :engine_alerts_test_happy_path_routes
-
-      ^stops_ets_table_name =
-        :ets.new(stops_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
-
-      ^routes_ets_table_name =
-        :ets.new(routes_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
-
       tables = %{
-        stops_table: stops_ets_table_name,
-        routes_table: routes_ets_table_name
+        stops_table: :engine_alerts_test_happy_path_stops,
+        routes_table: :engine_alerts_test_happy_path_routes,
+        alerts_table: :engine_alerts_test_happy_path_alerts
       }
 
       state = %{
@@ -79,12 +73,14 @@ defmodule Engine.AlertsTest do
         all_route_ids: []
       }
 
+      Engine.Alerts.create_tables(state)
+
       {:noreply, _state} = Engine.Alerts.handle_info(:fetch, state)
 
-      assert Engine.Alerts.stop_status(stops_ets_table_name, "123") == :shuttles_closed_station
+      assert Engine.Alerts.stop_status(tables.stops_table, "123") == :shuttles_closed_station
 
-      assert Engine.Alerts.stop_status(stops_ets_table_name, "234") == :shuttles_transfer_station
-      assert Engine.Alerts.stop_status(stops_ets_table_name, "n/a") == :none
+      assert Engine.Alerts.stop_status(tables.stops_table, "234") == :shuttles_transfer_station
+      assert Engine.Alerts.stop_status(tables.stops_table, "n/a") == :none
 
       assert Engine.Alerts.min_stop_status(tables, ["n/a-1", "n/a-2"]) == :none
 
@@ -94,28 +90,17 @@ defmodule Engine.AlertsTest do
       assert Engine.Alerts.min_stop_status(tables, ["123", "234"]) ==
                :shuttles_transfer_station
 
-      assert Engine.Alerts.route_status(routes_ets_table_name, "Red") ==
+      assert Engine.Alerts.route_status(tables.routes_table, "Red") ==
                :suspension_closed_station
 
-      assert Engine.Alerts.route_status(routes_ets_table_name, "Orange") == :none
+      assert Engine.Alerts.route_status(tables.routes_table, "Orange") == :none
     end
 
     test "when alerts fetch fails, keeps the state" do
-      stops_ets_table_name = :engine_alerts_test_sad_path_stops
-      routes_ets_table_name = :engine_alerts_test_sad_path_routes
-
-      ^stops_ets_table_name =
-        :ets.new(stops_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
-
-      ^routes_ets_table_name =
-        :ets.new(routes_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
-
-      :ets.insert(stops_ets_table_name, [{"abc", :shuttles_closed_station}])
-      :ets.insert(routes_ets_table_name, [{"Red", :suspension}])
-
       tables = %{
-        stops_table: stops_ets_table_name,
-        routes_table: routes_ets_table_name
+        stops_table: :engine_alerts_test_sad_path_stops,
+        routes_table: :engine_alerts_test_sad_path_routes,
+        alerts_table: :engine_alerts_test_sad_path_alerts
       }
 
       state = %{
@@ -125,29 +110,25 @@ defmodule Engine.AlertsTest do
         all_route_ids: []
       }
 
+      Engine.Alerts.create_tables(state)
+      :ets.insert(tables.stops_table, [{"abc", :shuttles_closed_station}])
+      :ets.insert(tables.routes_table, [{"Red", :suspension}])
+
       log =
         capture_log(fn ->
           {:noreply, _state} = Engine.Alerts.handle_info(:fetch, state)
         end)
 
       assert log =~ "could not fetch"
-      assert Engine.Alerts.stop_status(stops_ets_table_name, "abc") == :shuttles_closed_station
-      assert Engine.Alerts.route_status(routes_ets_table_name, "Red") == :suspension
+      assert Engine.Alerts.stop_status(tables.stops_table, "abc") == :shuttles_closed_station
+      assert Engine.Alerts.route_status(tables.routes_table, "Red") == :suspension
     end
 
     test "filters out platform stop ids when finding min alert for terminal station" do
-      stops_ets_table_name = :engine_alerts_test_happy_path_stops
-      routes_ets_table_name = :engine_alerts_test_happy_path_routes
-
-      ^stops_ets_table_name =
-        :ets.new(stops_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
-
-      ^routes_ets_table_name =
-        :ets.new(routes_ets_table_name, [:set, :protected, :named_table, read_concurrency: true])
-
       tables = %{
-        stops_table: stops_ets_table_name,
-        routes_table: routes_ets_table_name
+        stops_table: :engine_alerts_test_happy_path_stops,
+        routes_table: :engine_alerts_test_happy_path_routes,
+        alerts_table: :engine_alerts_test_happy_path_alerts
       }
 
       state = %{
@@ -157,11 +138,13 @@ defmodule Engine.AlertsTest do
         all_route_ids: []
       }
 
+      Engine.Alerts.create_tables(state)
+
       {:noreply, _state} = Engine.Alerts.handle_info(:fetch, state)
 
-      assert Engine.Alerts.stop_status(stops_ets_table_name, "70036") == :station_closure
-      assert Engine.Alerts.stop_status(stops_ets_table_name, "Oak Grove-01") == :none
-      assert Engine.Alerts.stop_status(stops_ets_table_name, "Oak Grove-02") == :none
+      assert Engine.Alerts.stop_status(tables.stops_table, "70036") == :station_closure
+      assert Engine.Alerts.stop_status(tables.stops_table, "Oak Grove-01") == :none
+      assert Engine.Alerts.stop_status(tables.stops_table, "Oak Grove-02") == :none
 
       assert Engine.Alerts.min_stop_status(tables, ["70036", "Oak Grove-01", "Oak Grove-02"]) ==
                :station_closure
