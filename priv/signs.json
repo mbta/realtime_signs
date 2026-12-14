@@ -10032,7 +10032,12 @@
       {
         "sources": [
           {
-            "stop_id": "2076",
+            "stop_id": "76127",
+            "route_id": "71",
+            "direction_id": 0
+          },
+          {
+            "stop_id": "76129",
             "route_id": "71",
             "direction_id": 0
           }
@@ -10041,7 +10046,7 @@
       {
         "sources": [
           {
-            "stop_id": "2076",
+            "stop_id": "76128",
             "route_id": "73",
             "direction_id": 0
           }
