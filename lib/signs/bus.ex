@@ -178,15 +178,6 @@ defmodule Signs.Bus do
             state
           )
 
-        # Special case: 71 and 73 buses board on the Harvard upper busway at certain times. If
-        # they are predicted there, let people on the lower busway know.
-        id == "bus.Harvard_lower" &&
-            Enum.any?(
-              RealtimeSigns.bus_prediction_engine().predictions_for_stop("20761"),
-              &(&1.route_id in ["71", "73"])
-            ) ->
-          special_harvard_content()
-
         configs ->
           platform_mode_content(
             predictions_lookup,
@@ -503,13 +494,6 @@ defmodule Signs.Bus do
 
   defp fits_on_top_line?(content) do
     List.wrap(content) |> Enum.all?(&(String.length(&1) <= 18))
-  end
-
-  @spec special_harvard_content() :: content_values()
-  defp special_harvard_content() do
-    messages = [{"Board routes 71", "and 73 on upper level"}]
-    tts_audios = [{"Board routes 71 and 73 on upper level", nil}]
-    {messages, tts_audios}
   end
 
   @spec no_service_content() :: content_values()
