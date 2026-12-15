@@ -22,9 +22,15 @@ defmodule Signs.Utilities.Reader do
   defp delay_announcements(sign) do
     sources = Enum.flat_map(sign.configs, & &1.sources)
 
+    overridden_alert_ids =
+      RealtimeSigns.pa_message_engine().all_pa_messages()
+      |> Enum.map(& &1.alert_id)
+      |> Enum.reject(&is_nil/1)
+      |> MapSet.new()
+
     RealtimeSigns.alert_engine().all_alerts()
     |> Enum.filter(fn alert ->
-      alert.effect == "DELAY" and
+      alert.effect == "DELAY" and alert.id not in overridden_alert_ids and
         Enum.any?(alert.informed_entities, fn ie ->
           Enum.any?(sources, fn source ->
             (!ie.route_id or ie.route_id == source.route_id) and
