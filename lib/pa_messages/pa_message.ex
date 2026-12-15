@@ -1,6 +1,7 @@
 defmodule PaMessages.PaMessage do
   defstruct id: nil,
             inserted_at: nil,
+            alert_id: nil,
             visual_text: nil,
             audio_text: nil,
             audio_url: nil,
@@ -11,6 +12,7 @@ defmodule PaMessages.PaMessage do
   @type t :: %__MODULE__{
           id: integer(),
           inserted_at: DateTime.t(),
+          alert_id: String.t() | nil,
           visual_text: String.t(),
           audio_text: String.t(),
           audio_url: String.t(),

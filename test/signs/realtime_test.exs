@@ -231,12 +231,14 @@ defmodule Signs.RealtimeTest do
       stub(Engine.Config.Mock, :sign_config, fn _, _ -> :auto end)
       stub(Engine.Config.Mock, :headway_config, fn _, _ -> @headway_config end)
       stub(Engine.Alerts.Mock, :min_stop_status, fn _ -> :none end)
+      stub(Engine.Alerts.Mock, :all_alerts, fn -> [] end)
       stub(Engine.Predictions.Mock, :for_stop, fn _, _, _ -> [] end)
       stub(Engine.ScheduledHeadways.Mock, :display_headways?, fn _, _, _ -> true end)
       stub(Engine.ScheduledHeadways.Mock, :get_last_scheduled_departure, fn _ -> nil end)
       stub(Engine.Locations.Mock, :for_vehicle, fn _ -> nil end)
       stub(Engine.LastTrip.Mock, :is_last_trip?, fn _ -> false end)
       stub(Engine.LastTrip.Mock, :get_recent_departures, fn _ -> %{} end)
+      stub(Engine.PaMessages.Mock, :all_pa_messages, fn -> [] end)
 
       stub(Engine.ScheduledHeadways.Mock, :get_first_scheduled_departure, fn _ ->
         datetime(~T[05:00:00])
@@ -1806,6 +1808,85 @@ defmodule Signs.RealtimeTest do
         | announced_stalls: [{"b", 2}, {"c", 5}]
       })
     end
+
+    test "delay announcements" do
+      expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ ->
+        [prediction(destination: :ashmont, arrival: 240)]
+      end)
+
+      expect(Engine.Alerts.Mock, :all_alerts, fn ->
+        [
+          %Alerts.Alert{
+            id: "a",
+            cause: "TRAFFIC",
+            effect: "DELAY",
+            severity: 6,
+            updated_at: DateTime.utc_now(),
+            informed_entities: [%{route_id: "Red", direction_id: 0, stop_id: nil}]
+          }
+        ]
+      end)
+
+      expect_messages({"Ashmont      4 min", ""})
+
+      expect_audios([
+        {"The next, Ashmont, train; arrives in, 4, minutes.", nil},
+        {"Trains are experiencing delays of about 25 minutes due to traffic.",
+         "Trains are experiencing delays of about 25 minutes due to traffic."}
+      ])
+
+      Signs.Realtime.handle_info(:run_loop, %{@sign | tick_read: 0})
+    end
+
+    test "doesn't announce delays that don't match the config" do
+      expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ ->
+        [prediction(destination: :ashmont, arrival: 240)]
+      end)
+
+      expect(Engine.Alerts.Mock, :all_alerts, fn ->
+        [
+          %Alerts.Alert{
+            id: "a",
+            cause: "TRAFFIC",
+            effect: "DELAY",
+            severity: 6,
+            updated_at: DateTime.utc_now(),
+            informed_entities: [%{route_id: "Red", direction_id: 0, stop_id: "Other"}]
+          }
+        ]
+      end)
+
+      expect_messages({"Ashmont      4 min", ""})
+      expect_audios([{"The next, Ashmont, train; arrives in, 4, minutes.", nil}])
+      Signs.Realtime.handle_info(:run_loop, %{@sign | tick_read: 0})
+    end
+
+    test "doesn't announce delays when overridden by a PA message" do
+      expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ ->
+        [prediction(destination: :ashmont, arrival: 240)]
+      end)
+
+      expect(Engine.Alerts.Mock, :all_alerts, fn ->
+        [
+          %Alerts.Alert{
+            id: "a",
+            cause: "TRAFFIC",
+            effect: "DELAY",
+            severity: 6,
+            updated_at: DateTime.utc_now(),
+            informed_entities: [%{route_id: "Red", direction_id: 0, stop_id: nil}]
+          }
+        ]
+      end)
+
+      expect(Engine.PaMessages.Mock, :all_pa_messages, fn ->
+        [%PaMessages.PaMessage{alert_id: "a"}]
+      end)
+
+      expect_messages({"Ashmont      4 min", ""})
+      expect_audios([{"The next, Ashmont, train; arrives in, 4, minutes.", nil}])
+      Signs.Realtime.handle_info(:run_loop, %{@sign | tick_read: 0})
+    end
   end
 
   describe "decrement_ticks/1" do
@@ -1859,6 +1940,7 @@ defmodule Signs.RealtimeTest do
     setup do
       stub(Engine.Config.Mock, :sign_config, fn _, _ -> :auto end)
       stub(Engine.Alerts.Mock, :min_stop_status, fn _ -> :none end)
+      stub(Engine.Alerts.Mock, :all_alerts, fn -> [] end)
       stub(Engine.Predictions.Mock, :for_stop, fn _, _, _ -> [] end)
       stub(Engine.LastTrip.Mock, :is_last_trip?, fn _ -> true end)
 
@@ -1876,6 +1958,8 @@ defmodule Signs.RealtimeTest do
       stub(Engine.ScheduledHeadways.Mock, :get_last_scheduled_departure, fn _ ->
         datetime(~T[02:00:00])
       end)
+
+      stub(Engine.PaMessages.Mock, :all_pa_messages, fn -> [] end)
 
       :ok
     end
@@ -2090,11 +2174,13 @@ defmodule Signs.RealtimeTest do
       stub(Engine.Config.Mock, :sign_config, fn _, _ -> :auto end)
       stub(Engine.Config.Mock, :headway_config, fn _, _ -> @headway_config end)
       stub(Engine.Alerts.Mock, :min_stop_status, fn _ -> :none end)
+      stub(Engine.Alerts.Mock, :all_alerts, fn -> [] end)
       stub(Engine.Predictions.Mock, :for_stop, fn _, _, _ -> [] end)
       stub(Engine.ScheduledHeadways.Mock, :display_headways?, fn _, _, _ -> true end)
       stub(Engine.Locations.Mock, :for_vehicle, fn _ -> nil end)
       stub(Engine.LastTrip.Mock, :is_last_trip?, fn _ -> false end)
       stub(Engine.LastTrip.Mock, :get_recent_departures, fn _ -> %{} end)
+      stub(Engine.PaMessages.Mock, :all_pa_messages, fn -> [] end)
 
       stub(Engine.ScheduledHeadways.Mock, :get_first_scheduled_departure, fn _ ->
         datetime(~D[2023-01-01], ~T[05:00:00])

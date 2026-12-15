@@ -5,7 +5,8 @@ defmodule Engine.PaMessages do
   alias PaMessages.PaMessage
 
   @type state :: %{
-          pa_messages_last_sent: %{non_neg_integer() => DateTime.t()}
+          pa_messages_last_sent: %{non_neg_integer() => DateTime.t()},
+          pa_messages_table: :ets.tab()
         }
 
   @minute_in_ms 1000 * 60
@@ -14,11 +15,25 @@ defmodule Engine.PaMessages do
     GenServer.start_link(__MODULE__, [], name: __MODULE__)
   end
 
+  @callback all_pa_messages() :: [PaMessage.t()]
+  def all_pa_messages(table \\ :pa_messages) do
+    case :ets.lookup(table, :value) do
+      [{:value, data}] -> data
+      _ -> []
+    end
+  end
+
   @impl true
   def init(_) do
     # Add some delay to wait for sign processes to come up before sending PA messages
     Process.send_after(self(), :update, 10000)
-    {:ok, %{pa_messages_last_sent: %{}}}
+    state = %{pa_messages_last_sent: %{}, pa_messages_table: :pa_messages}
+    create_tables(state)
+    {:ok, state}
+  end
+
+  def create_tables(state) do
+    :ets.new(state.pa_messages_table, [:named_table, read_concurrency: true])
   end
 
   @impl true
@@ -28,6 +43,7 @@ defmodule Engine.PaMessages do
     state =
       case get_active_pa_messages() do
         {:ok, pa_messages} ->
+          :ets.insert(state.pa_messages_table, {:value, pa_messages})
           play_pa_messages(pa_messages, state)
 
         {:error, %Req.Response{status: status, body: body}} ->
@@ -121,6 +137,7 @@ defmodule Engine.PaMessages do
           for %{
                 "id" => pa_id,
                 "inserted_at" => inserted_at,
+                "alert_id" => alert_id,
                 "visual_text" => visual_text,
                 "audio_text" => audio_text,
                 "audio_url" => audio_url,
@@ -133,6 +150,7 @@ defmodule Engine.PaMessages do
             %PaMessage{
               id: pa_id,
               inserted_at: inserted_at,
+              alert_id: alert_id,
               visual_text: visual_text,
               audio_text: audio_text,
               audio_url: audio_url,
