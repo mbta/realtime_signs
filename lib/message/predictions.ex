@@ -27,9 +27,6 @@ defmodule Message.Predictions do
           },
           line_size
         ) do
-      destination = Content.Utilities.destination_for_prediction(first)
-      headsign = PaEss.Utilities.destination_to_sign_string(destination, first.route_id)
-
       stopped? = PaEss.Utilities.prediction_stopped?(first, terminal?)
       jfk_nb? = match?({:jfk_mezzanine, _}, special_sign) and first.direction_id == 1
 
@@ -38,12 +35,13 @@ defmodule Message.Predictions do
           nil
 
         stopped? and line_size == :long ->
-          Content.Utilities.width_padded_string(headsign, stops_away(first), 24)
+          stops_away_message(first)
 
         jfk_nb? and line_size == :short ->
           nil
 
         jfk_nb? and line_size == :long ->
+          headsign = prediction_headsign(first)
           duration = duration(first, terminal?)
 
           {headsign_message, platform_message} =
@@ -68,13 +66,13 @@ defmodule Message.Predictions do
           special_sign: special_sign
         }) do
       if PaEss.Utilities.prediction_stopped?(first, terminal?) do
-        destination = Content.Utilities.destination_for_prediction(first)
-        headsign = PaEss.Utilities.destination_to_sign_string(destination, first.route_id)
-        {headsign, "Stopped #{stops_away(first)}"}
+        {prediction_headsign(first), "Stopped #{stops_away(first)}"}
       else
         track = Content.Utilities.stop_track_number(first.stop_id)
         platform = platform(first, terminal?, special_sign)
         four_cars? = four_cars?(first, terminal?)
+        second = List.first(rest)
+        second_stopped? = second && PaEss.Utilities.prediction_stopped?(second, terminal?)
 
         second_line =
           cond do
@@ -82,7 +80,8 @@ defmodule Message.Predictions do
             platform == :tbd -> "platform TBD"
             is_binary(platform) -> "on #{platform} platform"
             four_cars? -> Content.Utilities.width_padded_string("4 cars", "Move to front", 24)
-            rest != [] -> prediction_message(hd(rest), terminal?)
+            second_stopped? -> stops_away_message(second)
+            second -> prediction_message(second, terminal?)
             true -> ""
           end
 
@@ -121,11 +120,20 @@ defmodule Message.Predictions do
       end)
     end
 
+    defp prediction_headsign(prediction) do
+      Content.Utilities.destination_for_prediction(prediction)
+      |> PaEss.Utilities.destination_to_sign_string(prediction.route_id)
+    end
+
     defp prediction_message(prediction, terminal?) do
-      destination = Content.Utilities.destination_for_prediction(prediction)
-      headsign = PaEss.Utilities.destination_to_sign_string(destination, prediction.route_id)
+      headsign = prediction_headsign(prediction)
       duration = duration(prediction, terminal?)
       Content.Utilities.width_padded_string(headsign, duration, 18)
+    end
+
+    defp stops_away_message(prediction) do
+      headsign = prediction_headsign(prediction)
+      Content.Utilities.width_padded_string(headsign, stops_away(prediction), 24)
     end
 
     defp stops_away(prediction) do

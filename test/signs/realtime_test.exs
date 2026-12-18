@@ -539,6 +539,18 @@ defmodule Signs.RealtimeTest do
       assert {_, %{announced_stalls: [{"1", 8}]}} = Signs.Realtime.handle_info(:run_loop, @sign)
     end
 
+    test "second prediction stopped" do
+      expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ ->
+        [
+          prediction(destination: :alewife, arrival: 300),
+          prediction(destination: :alewife, arrival: 500, stopped: 2)
+        ]
+      end)
+
+      expect_messages({"Alewife      5 min", "Alewife     2 stops away"})
+      Signs.Realtime.handle_info(:run_loop, @sign)
+    end
+
     test "When the train is stopped a long time away from a terminal, shows max time instead of stopped" do
       expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ ->
         [
