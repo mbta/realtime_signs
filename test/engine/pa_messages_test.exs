@@ -2,10 +2,6 @@ defmodule Engine.PaMessagesTest do
   use ExUnit.Case
   import Mox
 
-  @state %{
-    pa_messages_last_sent: %{}
-  }
-
   defp stub_pa_messages(token) do
     Application.put_env(:realtime_signs, :active_pa_messages_path, "/api/pa-messages/#{token}")
   end
@@ -52,37 +48,47 @@ defmodule Engine.PaMessagesTest do
       expect_pa_message("PA message 2")
       last_played = DateTime.utc_now() |> DateTime.add(-3, :minute)
 
-      {:noreply, _state} =
-        Engine.PaMessages.handle_info(:update, %{pa_messages_last_sent: %{1 => last_played}})
+      state = %{pa_messages_last_sent: %{1 => last_played}, pa_messages_table: :test_play_pa}
+      Engine.PaMessages.create_tables(state)
+      {:noreply, _state} = Engine.PaMessages.handle_info(:update, state)
     end
 
     test "Doesn't play PA Message if less than interval has passed" do
       last_played = DateTime.utc_now() |> DateTime.add(-1, :minute)
 
-      {:noreply, _state} =
-        Engine.PaMessages.handle_info(:update, %{
-          pa_messages_last_sent: %{1 => last_played, 2 => last_played}
-        })
+      state = %{
+        pa_messages_last_sent: %{1 => last_played, 2 => last_played},
+        pa_messages_table: :test_pa_interval
+      }
+
+      Engine.PaMessages.create_tables(state)
+      {:noreply, _state} = Engine.PaMessages.handle_info(:update, state)
     end
 
     test "Prioritizes all emergency messages" do
       stub_pa_messages("priority-high")
       expect_pa_message("Emergency message 1")
       expect_pa_message("Emergency message 2")
-      {:noreply, _state} = Engine.PaMessages.handle_info(:update, @state)
+      state = %{pa_messages_last_sent: %{}, pa_messages_table: :test_pa_emergency}
+      Engine.PaMessages.create_tables(state)
+      {:noreply, _state} = Engine.PaMessages.handle_info(:update, state)
     end
 
     test "Prioritizes one disruption announcement" do
       stub_pa_messages("priority-mid")
       expect_pa_message("Service message 1")
-      {:noreply, _state} = Engine.PaMessages.handle_info(:update, @state)
+      state = %{pa_messages_last_sent: %{}, pa_messages_table: :test_pa_disruption}
+      Engine.PaMessages.create_tables(state)
+      {:noreply, _state} = Engine.PaMessages.handle_info(:update, state)
     end
 
     test "Plays all PSA messages if no higher priority" do
       stub_pa_messages("priority-low")
       expect_pa_message("PSA message 1")
       expect_pa_message("PSA message 2")
-      {:noreply, _state} = Engine.PaMessages.handle_info(:update, @state)
+      state = %{pa_messages_last_sent: %{}, pa_messages_table: :test_pa_psa}
+      Engine.PaMessages.create_tables(state)
+      {:noreply, _state} = Engine.PaMessages.handle_info(:update, state)
     end
   end
 
