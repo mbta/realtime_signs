@@ -910,8 +910,7 @@ defmodule Signs.RealtimeTest do
       expect(Engine.Predictions.Mock, :for_stop, fn _, _, _ -> [] end)
 
       expect_messages([
-        {"Ashmont      2 min", "Southbound  trains every"},
-        {"Ashmont      2 min", "Southbound  11 to 13 min"}
+        {"Ashmont      2 min", "Southbound  Every 11-13m"}
       ])
 
       expect_audios([
@@ -1350,8 +1349,7 @@ defmodule Signs.RealtimeTest do
       end)
 
       expect_messages([
-        {"Ashmont      3 min", "Northbound  trains every"},
-        {"Ashmont      3 min", "Northbound  11 to 13 min"}
+        {"Ashmont      3 min", "Northbound  Every 11-13m"}
       ])
 
       Signs.Realtime.handle_info(:run_loop, %{
@@ -1666,8 +1664,7 @@ defmodule Signs.RealtimeTest do
       expect(Engine.Alerts.Mock, :min_stop_status, fn _ -> :none end)
 
       expect_messages([
-        {"Northbound  no svc", "Southbound  trains every"},
-        {"Northbound  no svc", "Southbound  11 to 13 min"}
+        {"Northbound  no svc", "Southbound  Every 11-13m"}
       ])
 
       expect_audios([{"No Northbound service.", nil}])
