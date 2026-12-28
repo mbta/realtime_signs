@@ -9937,24 +9937,6 @@
         "sources": [
           {
             "stop_id": "place-harsq",
-            "route_id": "71",
-            "direction_id": 0
-          }
-        ]
-      },
-      {
-        "sources": [
-          {
-            "stop_id": "place-harsq",
-            "route_id": "73",
-            "direction_id": 0
-          }
-        ]
-      },
-      {
-        "sources": [
-          {
-            "stop_id": "place-harsq",
             "route_id": "74",
             "direction_id": 0
           }
