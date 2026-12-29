@@ -12,16 +12,13 @@ defmodule Message.Headway do
     @width 24
 
     def to_single_line(%Message.Headway{destination: nil, range: {x, y}}, :long) do
-      ["Trains every", "#{x} to #{y} min"]
+      Content.Utilities.width_padded_string("Trains", " Every #{x}-#{y}m", @width)
     end
 
     def to_single_line(%Message.Headway{destination: destination, range: {x, y}}, :long) do
       headsign = PaEss.Utilities.destination_to_sign_string(destination)
 
-      [
-        Content.Utilities.width_padded_string(headsign, "trains every", @width),
-        Content.Utilities.width_padded_string(headsign, "#{x} to #{y} min", @width)
-      ]
+      Content.Utilities.width_padded_string(headsign, " Every #{x}-#{y}m", @width)
     end
 
     def to_single_line(%Message.Headway{}, :short), do: nil
